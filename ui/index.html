@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-density="compact">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>ODL Desktop</title>
+<link rel="stylesheet" href="hoi-ds.css" />
 <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -11,15 +12,15 @@
   <div id="env-banner" class="env-banner hidden">
     <span id="env-banner-text"></span>
     <div class="env-banner-actions">
-      <button class="btn btn-secondary btn-small" id="btn-download-java">Download Java…</button>
-      <button class="btn btn-secondary btn-small" id="btn-recheck-java">Re-check</button>
+      <button class="hoi-btn hoi-btn--secondary btn-small" id="btn-download-java">Download Java…</button>
+      <button class="hoi-btn hoi-btn--secondary btn-small" id="btn-recheck-java">Re-check</button>
     </div>
   </div>
 
   <header class="titlebar">
-    <h1>ODL Desktop</h1>
+    <h1 class="hoi-hand">ODL Desktop</h1>
     <span class="titlebar-sub">PDF → Markdown / JSON / HTML, locally</span>
-    <a href="#" class="titlebar-link" id="link-docs">OpenDataLoader Docs ↗</a>
+    <a href="#" class="titlebar-link" id="link-docs">OpenDataLoader Docs <span class="hoi-icon" data-icon="external" aria-hidden="true"></span></a>
   </header>
 
   <main class="layout">
@@ -31,8 +32,8 @@
       <div class="dropzone" id="dropzone">
         <p class="dropzone-label">Drag PDFs or a folder here</p>
         <div class="dropzone-actions">
-          <button class="btn btn-secondary" id="btn-choose-files">Choose Files…</button>
-          <button class="btn btn-secondary" id="btn-choose-folder">Choose Folder…</button>
+          <button class="hoi-btn hoi-btn--secondary" id="btn-choose-files">Choose Files…</button>
+          <button class="hoi-btn hoi-btn--secondary" id="btn-choose-folder">Choose Folder…</button>
         </div>
       </div>
 
@@ -47,7 +48,7 @@
         <label class="field-label" for="output-dir">Output folder</label>
         <div class="field-with-button">
           <input type="text" id="output-dir" readonly placeholder="Choose an output folder…" />
-          <button class="btn btn-secondary" id="btn-choose-output">Browse…</button>
+          <button class="hoi-btn hoi-btn--secondary" id="btn-choose-output">Browse…</button>
         </div>
       </div>
 
@@ -122,7 +123,7 @@
       <section class="card card-hybrid" id="section-hybrid" data-state="stopped">
         <h2 class="card-title">
           Hybrid / OCR backend
-          <span class="status-dot" id="hybrid-status-dot"></span>
+          <span class="hoi-led" id="hybrid-status-dot" aria-hidden="true"></span>
         </h2>
         <p class="hint" id="hybrid-status-text">Not running</p>
 
@@ -176,7 +177,7 @@
           <p class="hint hint-tight">Enrichment output only reaches the file when Mode is set to Full below.</p>
         </div>
 
-        <button class="btn btn-primary btn-block" id="btn-hybrid-toggle">Start Backend</button>
+        <button class="hoi-btn btn-block" id="btn-hybrid-toggle">Start Backend</button>
 
         <p class="section-label section-label-spaced">Per-run settings</p>
 
@@ -198,11 +199,10 @@
 
     <!-- 4. Run controls -->
     <section class="card run-bar" id="section-run">
-      <button class="btn btn-primary btn-large" id="btn-convert" disabled>Convert</button>
-      <button class="btn btn-secondary hidden" id="btn-cancel">Cancel</button>
-      <div class="progress-wrap hidden" id="progress-wrap">
-        <div class="progress-bar" id="progress-bar"></div>
-      </div>
+      <button class="hoi-btn btn-large" id="btn-convert" disabled>Convert</button>
+      <button class="hoi-btn hoi-btn--secondary hidden" id="btn-cancel">Cancel</button>
+      <!-- hoi-ds has no progress bar (no motion); a loading square sits beside the status text -->
+      <span class="hoi-loading hidden" id="progress-wrap" aria-hidden="true"><span id="progress-bar" hidden></span></span>
       <span class="progress-label" id="progress-label"></span>
     </section>
 
@@ -215,7 +215,7 @@
 
       <ul class="results-list" id="results-list"></ul>
 
-      <button class="btn btn-secondary hidden" id="btn-open-output">Open Output Folder</button>
+      <button class="hoi-btn hoi-btn--secondary hidden" id="btn-open-output">Open Output Folder</button>
     </section>
 
   </main>
