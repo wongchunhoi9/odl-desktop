@@ -387,7 +387,7 @@ function renderChips() {
     const name = p.split("/").pop();
     li.innerHTML = `<span title="${escapeHtml(p)}">${escapeHtml(name)}</span>`;
     const removeBtn = document.createElement("button");
-    removeBtn.textContent = "×";
+    removeBtn.innerHTML = '<span class="hoi-icon" data-icon="close" aria-hidden="true"></span>';
     removeBtn.setAttribute("aria-label", `Remove ${name}`);
     removeBtn.addEventListener("click", () => removeInputPath(p));
     li.appendChild(removeBtn);
