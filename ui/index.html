@@ -67,7 +67,6 @@
           <label class="checkbox-row"><input type="checkbox" class="fmt-check" value="json" /> JSON</label>
           <label class="checkbox-row"><input type="checkbox" class="fmt-check" value="html" /> HTML</label>
           <label class="checkbox-row"><input type="checkbox" class="fmt-check" value="tagged-pdf" /> PDF (tagged)</label>
-          <label class="checkbox-row"><input type="checkbox" class="fmt-check" value="markdown-with-images" /> Markdown + images</label>
         </fieldset>
 
         <label class="checkbox-row">
@@ -139,6 +138,22 @@
           <input type="checkbox" id="chk-force-ocr" />
           <span>Force OCR</span>
         </label>
+
+        <div class="field-row">
+          <label class="field-label" for="sel-ocr-engine">OCR engine</label>
+          <select id="sel-ocr-engine">
+            <option value="easyocr">EasyOCR (default)</option>
+            <option value="ocrmac">Apple Vision (built into macOS)</option>
+            <option value="tesseract">Tesseract (most accurate on book scans)</option>
+          </select>
+          <p class="hint hint-tight">
+            Apple Vision is fast, but only reads English, French, German, Italian, Spanish,
+            Portuguese, Chinese, Japanese, Korean, Russian, Ukrainian, Thai, Vietnamese and Arabic.
+            Tesseract needs <code>brew install tesseract</code> (English only; add
+            <code>brew install tesseract-lang</code> for other languages). Languages an engine
+            can't read are ignored.
+          </p>
+        </div>
 
         <div class="field-row" id="row-ocr-lang">
           <label class="field-label" for="input-ocr-lang">OCR languages</label>

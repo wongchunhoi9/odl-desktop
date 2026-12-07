@@ -15,6 +15,7 @@ directly (it likely already tells you success/failure without a filesystem
 probe) and simplify `_collect_results` accordingly.
 """
 
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Optional
@@ -31,7 +32,6 @@ FORMAT_FILENAME_TEMPLATES = {
     "html": "{stem}.html",
     "pdf": "{stem}_annotated.pdf",        # visual-debugging output (bounding boxes)
     "tagged-pdf": "{stem}_tagged.pdf",    # accessibility-tagged PDF
-    "markdown-with-images": "{stem}.md",
 }
 
 
@@ -53,34 +53,39 @@ class ConversionResult:
 
 # Only Markdown can be checked for "no text" cheaply — JSON/HTML always carry
 # structure/boilerplate even when a scanned page yields no text.
-_EMPTY_CHECKABLE_FORMATS = ("markdown", "markdown-with-images")
+_EMPTY_CHECKABLE_FORMATS = ("markdown",)
 
 
 def _empty_output_hint(settings: dict) -> str:
     """Advice for an empty Markdown result, based on how hybrid/OCR was set."""
     if not settings.get("hybrid_enabled"):
         return (
-            "The Markdown output is empty. If this is a scanned PDF (page images, no text "
+            "The Markdown output has no text. If this is a scanned PDF (page images, no text "
             "layer), start the Hybrid/OCR backend, tick \"Enable hybrid processing for this "
             "run\", and set Mode to Full."
         )
     if settings.get("hybrid_mode", "auto") != "full":
         return (
-            "The Markdown output is empty. Auto mode only sends complex pages to OCR — for "
+            "The Markdown output has no text. Auto mode only sends complex pages to OCR — for "
             "scanned PDFs set Mode to Full."
         )
     return (
-        "The Markdown output is empty even with OCR on. Check the OCR language matches the "
+        "The Markdown output has no text even with OCR on. Check the OCR language matches the "
         "document (restart the backend after changing it); a language's first use downloads "
         "its model, so one retry may be needed."
     )
 
 
+_IMAGE_LINK_LINE = re.compile(r"^\s*!\[[^\]]*\]\(.*\)\s*$", re.MULTILINE)
+
+
 def _is_blank_text_file(path: str) -> bool:
     try:
-        return not Path(path).read_text(encoding="utf-8", errors="replace").strip()
+        text = Path(path).read_text(encoding="utf-8", errors="replace")
     except OSError:
         return False
+    # A scanned page with no OCR comes out as just `![](page.jpeg)` — that's still "no text".
+    return not _IMAGE_LINK_LINE.sub("", text).strip()
 
 
 def _gather_input_files(input_paths: list, include_subfolders: bool) -> list:

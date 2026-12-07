@@ -77,7 +77,6 @@ Your settings are remembered between launches.
 | JSON (with bounding boxes) | `report.json` |
 | HTML | `report.html` |
 | PDF (tagged) — an accessibility-tagged copy | `report_tagged.pdf` |
-| Markdown + images | `report.md` (legacy option — upstream deprecates it; use **Markdown** plus the **Images** setting instead) |
 
 All files go into one flat output folder named after the PDF. If two inputs would produce the same
 name (e.g. two `report.pdf` files from different subfolders), the app stops before converting and
@@ -102,7 +101,13 @@ A PDF made from scanned pages contains pictures of text, not text. Converting it
 1. **Install the OCR backend once** (it's separate and large — see [Hybrid/OCR setup](#hybridocr-setup)).
 2. In the **Hybrid / OCR Backend** panel, select the **OCR languages** that match your document
    (⌘-click to pick several; default is English only). These are fixed when the backend starts —
-   change them, then restart the backend.
+   change them, then restart the backend. Pick an **OCR engine**:
+   - **EasyOCR** (default) — most languages, but the least accurate on book scans.
+   - **Apple Vision** — built into macOS, fastest, nothing to install; 15 languages. Can
+     occasionally swap the order of two adjacent lines.
+   - **Tesseract** — most accurate on printed book text in our tests. Install it with
+     `brew install tesseract` (English); `brew install tesseract-lang` adds other languages.
+     May leave short junk fragments where there are diagrams.
 3. Click **Start Backend** and wait for it to say *Running*. The first start with a new language
    downloads its model, so it needs internet and can take a minute or more.
 4. Tick **Enable hybrid processing for this run** and set **Mode** to **Full**.
@@ -116,7 +121,7 @@ The same panel has two optional extras — **Formula recognition** (equations as
 descriptions** (alt text for images). Tick them *before* starting the backend, and use Mode **Full**
 so their output reaches the file.
 
-If a Markdown file comes out empty, the result row shows ⚠ with advice matching your settings.
+If a Markdown file comes out empty (or only has image links), the result row shows ⚠ with advice matching your settings.
 OCR results can occasionally come back empty even with everything set correctly (we saw it a few
 times in ~25 test runs, cause unknown) — **converting again normally fixes it**. The
 app stops the backend when you quit.
@@ -125,7 +130,7 @@ app stops the backend when you quit.
 
 | You see | Do this |
 |---|---|
-| ⚠ "The Markdown output is empty…" | Almost always a scanned PDF — follow [Scanned PDFs and OCR](#scanned-pdfs-and-ocr). If you already used Full mode, check the languages and convert once more. |
+| ⚠ "The Markdown output has no text…" | Almost always a scanned PDF — follow [Scanned PDFs and OCR](#scanned-pdfs-and-ocr). If you already used Full mode, check the languages and convert once more. |
 | **Convert** is greyed out | It needs at least one PDF, an output folder, and Java (see the banner). |
 | Banner: Java not found | Install Java 11+ (**Download Java…**), then **Re-check** — no relaunch needed. |
 | "Couldn't find 'opendataloader-pdf-hybrid'…" | The OCR backend isn't installed where the app looks — run the install command in [Hybrid/OCR setup](#hybridocr-setup). |

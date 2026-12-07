@@ -113,6 +113,7 @@ class Api:
             "port": status.port,
             "message": status.message,
             "force_ocr": status.force_ocr,
+            "ocr_engine": status.ocr_engine,
             "ocr_lang": status.ocr_lang,
             "enrich_formula": status.enrich_formula,
             "enrich_picture_description": status.enrich_picture_description,
@@ -129,6 +130,8 @@ class Api:
             port=options.get("port"),
             force_ocr=bool(options.get("force_ocr", False)),
             ocr_lang=options.get("ocr_lang", "en"),
+            # Allow-list: this value becomes a subprocess argument.
+            ocr_engine=options.get("ocr_engine") if options.get("ocr_engine") in ("ocrmac", "tesseract") else "easyocr",
             enrich_formula=bool(options.get("enrich_formula", False)),
             enrich_picture_description=bool(options.get("enrich_picture_description", False)),
         )
