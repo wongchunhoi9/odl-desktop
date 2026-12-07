@@ -9,10 +9,9 @@ let hybridPollTimer = null;
 let converting = false;
 let javaOk = false;      // gates Convert — no point starting a batch that can only fail on the JVM step
 
-/* Hybrid/OCR backend startup flags are only ever passed to the
- * `opendataloader-pdf-hybrid` subprocess with the default `--ocr-engine`
- * (easyocr) — see backend/hybrid_server.py. EasyOCR uses ISO 639-1-ish
- * codes distinct from Tesseract/RapidOCR/ocrmac; this list is
+/* The language picker always uses EasyOCR codes; when Apple Vision or
+ * Tesseract is chosen, backend/hybrid_server.py translates them to that
+ * engine's codes. This list is
  * `easyocr.config.all_lang_list` (86 codes) with human-readable names,
  * sorted alphabetically with English pinned first. Regenerate from that
  * module if the bundled easyocr version's language coverage changes. */
@@ -203,6 +202,7 @@ function applySettingsToForm(s) {
 
   document.getElementById("sel-hybrid-mode").value = s.hybrid_mode || "auto";
   document.getElementById("chk-force-ocr").checked = !!s.force_ocr;
+  document.getElementById("sel-ocr-engine").value = s.ocr_engine || "easyocr";
   setSelectedOcrLangs(s.ocr_lang);
   document.getElementById("chk-enrich-formula").checked = !!s.enrich_formula;
   document.getElementById("chk-enrich-picture").checked = !!s.enrich_picture_description;
@@ -233,6 +233,7 @@ function gatherSettings() {
     // Backend startup flags — only take effect the next time the backend
     // is (re)started; see gatherHybridStartupOptions().
     force_ocr: document.getElementById("chk-force-ocr").checked,
+    ocr_engine: document.getElementById("sel-ocr-engine").value,
     ocr_lang: getSelectedOcrLangs().join(","),
     enrich_formula: document.getElementById("chk-enrich-formula").checked,
     enrich_picture_description: document.getElementById("chk-enrich-picture").checked,
@@ -245,6 +246,7 @@ function gatherHybridStartupOptions() {
   return {
     port: parseInt(document.getElementById("input-hybrid-port").value, 10) || 5002,
     force_ocr: document.getElementById("chk-force-ocr").checked,
+    ocr_engine: document.getElementById("sel-ocr-engine").value,
     ocr_lang: getSelectedOcrLangs().join(",") || "en",
     enrich_formula: document.getElementById("chk-enrich-formula").checked,
     enrich_picture_description: document.getElementById("chk-enrich-picture").checked,
@@ -330,6 +332,7 @@ function wireStaticControls() {
   document.getElementById("sel-hybrid-mode").addEventListener("change", persistSettings);
   document.getElementById("chk-force-ocr").addEventListener("change", persistSettings);
   document.getElementById("input-ocr-lang").addEventListener("change", persistSettings);
+  document.getElementById("sel-ocr-engine").addEventListener("change", persistSettings);
   document.getElementById("chk-enrich-formula").addEventListener("change", persistSettings);
   document.getElementById("chk-enrich-picture").addEventListener("change", persistSettings);
   document.getElementById("input-hybrid-port").addEventListener("change", persistSettings);
@@ -413,6 +416,7 @@ const PER_RUN_CONTROLS = ["chk-hybrid-enabled", "sel-hybrid-mode"];
 const STARTUP_CONTROLS = [
   "input-hybrid-port",
   "chk-force-ocr",
+  "sel-ocr-engine",
   "input-ocr-lang",
   "chk-enrich-formula",
   "chk-enrich-picture",

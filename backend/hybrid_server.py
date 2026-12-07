@@ -91,7 +91,46 @@ def find_hybrid_executable(home: Optional[Path] = None) -> Optional[str]:
 
 
 def _child_env() -> dict:
-    return {k: v for k, v in os.environ.items() if k not in _PYTHON_ENV_VARS}
+    env = {k: v for k, v in os.environ.items() if k not in _PYTHON_ENV_VARS}
+    # Finder-launched apps get launchd's minimal PATH; the Tesseract engine shells out to `tesseract`.
+    env["PATH"] = os.pathsep.join([env.get("PATH", "/usr/bin:/bin"), "/opt/homebrew/bin", "/usr/local/bin"])
+    return env
+
+
+# The UI's language picker uses EasyOCR codes. Apple Vision (ocrmac) wants
+# locale codes and supports far fewer languages (VNRecognizeTextRequest list);
+# Tesseract wants its own traineddata names. Unmapped picks are dropped.
+_ENGINE_LANG_CODES = {
+    "ocrmac": {
+        "en": "en-US", "fr": "fr-FR", "it": "it-IT", "de": "de-DE", "es": "es-ES",
+        "pt": "pt-BR", "ch_sim": "zh-Hans", "ch_tra": "zh-Hant", "ko": "ko-KR",
+        "ja": "ja-JP", "ru": "ru-RU", "uk": "uk-UA", "th": "th-TH", "vi": "vi-VT",
+        "ar": "ar-SA",
+    },
+    "tesseract": {
+        "en": "eng", "af": "afr", "sq": "sqi", "ar": "ara", "as": "asm", "az": "aze",
+        "be": "bel", "bn": "ben", "bs": "bos", "bg": "bul", "ch_sim": "chi_sim",
+        "ch_tra": "chi_tra", "hr": "hrv", "cs": "ces", "da": "dan", "nl": "nld",
+        "et": "est", "fr": "fra", "de": "deu", "hi": "hin", "hu": "hun", "is": "isl",
+        "id": "ind", "ga": "gle", "it": "ita", "ja": "jpn", "kn": "kan", "ko": "kor",
+        "ku": "kmr", "la": "lat", "lv": "lav", "lt": "lit", "ms": "msa", "mt": "mlt",
+        "mi": "mri", "mr": "mar", "mn": "mon", "ne": "nep", "no": "nor", "oc": "oci",
+        "fa": "fas", "pl": "pol", "pt": "por", "ro": "ron", "ru": "rus", "sa": "san",
+        "rs_cyrillic": "srp", "rs_latin": "srp_latn", "sk": "slk", "sl": "slv",
+        "es": "spa", "sw": "swa", "sv": "swe", "tl": "tgl", "tjk": "tgk", "ta": "tam",
+        "te": "tel", "th": "tha", "tr": "tur", "uk": "ukr", "ur": "urd", "ug": "uig",
+        "uz": "uzb", "vi": "vie", "cy": "cym",
+    },
+}
+
+
+def _engine_langs(engine: str, easyocr_langs: str) -> str:
+    """Translate the comma-separated EasyOCR codes into the given engine's codes."""
+    table = _ENGINE_LANG_CODES.get(engine)
+    if table is None:
+        return easyocr_langs
+    codes = [table[c] for c in easyocr_langs.split(",") if c in table]
+    return ",".join(codes) or table["en"]
 
 
 @dataclass
@@ -102,6 +141,7 @@ class HybridStatus:
     # Echoes back the startup config actually in effect for the running
     # process, so the UI can show it even after the page/app restarts.
     force_ocr: bool = False
+    ocr_engine: str = "easyocr"
     ocr_lang: str = "en"
     enrich_formula: bool = False
     enrich_picture_description: bool = False
@@ -118,6 +158,7 @@ class HybridServerManager:
         self._lock = threading.Lock()
         self._startup_opts = {
             "force_ocr": False,
+            "ocr_engine": "easyocr",
             "ocr_lang": "en",
             "enrich_formula": False,
             "enrich_picture_description": False,
@@ -162,6 +203,7 @@ class HybridServerManager:
         ocr_lang: str = "en",
         enrich_formula: bool = False,
         enrich_picture_description: bool = False,
+        ocr_engine: str = "easyocr",
     ) -> HybridStatus:
         with self._lock:
             if self._state in ("running", "starting"):
@@ -170,6 +212,7 @@ class HybridServerManager:
                 self.port = port
             self._startup_opts = {
                 "force_ocr": force_ocr,
+                "ocr_engine": ocr_engine,
                 "ocr_lang": ocr_lang or "en",
                 "enrich_formula": enrich_formula,
                 "enrich_picture_description": enrich_picture_description,
@@ -195,7 +238,7 @@ class HybridServerManager:
         # --force-ocr — the hybrid backend also OCRs scanned pages that lack
         # embedded text on its own. Passing it unconditionally is what makes
         # the language picker meaningful outside the force-OCR case.
-        cmd += ["--ocr-lang", ocr_lang or "en"]
+        cmd += ["--ocr-engine", ocr_engine, "--ocr-lang", _engine_langs(ocr_engine, ocr_lang or "en")]
         if enrich_formula:
             cmd.append("--enrich-formula")
         if enrich_picture_description:

@@ -24,6 +24,7 @@ DEFAULTS = {
     "hybrid_enabled": False,
     "hybrid_mode": "auto",           # "auto" | "full"
     "force_ocr": False,
+    "ocr_engine": "easyocr",         # "easyocr" | "ocrmac" (Apple Vision) | "tesseract"
     "ocr_lang": "en",
     "enrich_formula": False,
     "enrich_picture_description": False,
@@ -41,6 +42,12 @@ def load() -> dict:
         return dict(DEFAULTS)
     merged = dict(DEFAULTS)
     merged.update(saved)
+    # The deprecated "markdown-with-images" format was removed; keep its result (Markdown + image files).
+    formats = merged.get("formats") or []
+    if "markdown-with-images" in formats:
+        merged["formats"] = list(dict.fromkeys("markdown" if f == "markdown-with-images" else f for f in formats))
+        if merged.get("image_output", "off") == "off":
+            merged["image_output"] = "external"
     return merged
 
 
