@@ -52,6 +52,18 @@
         </div>
       </div>
 
+      <div class="field-row">
+        <label class="field-label" for="sel-recipe">Recipe for this kind of PDF</label>
+        <select id="sel-recipe">
+          <option value="custom">Custom (my own settings)</option>
+          <option value="digital">Digital PDF (its text can be selected)</option>
+          <option value="scan">Scanned book or document</option>
+          <option value="scan_pictures">Scan with photos or diagrams to describe</option>
+          <option value="complex">Complex layout (tables, formulas, columns)</option>
+        </select>
+        <p class="hint hint-tight" id="recipe-hint"></p>
+      </div>
+
       <p class="hint" id="input-summary">No files selected yet.</p>
     </section>
 
@@ -174,36 +186,39 @@
             <input type="checkbox" id="chk-enrich-picture" />
             <span>Picture descriptions</span>
           </label>
-          <p class="hint hint-tight">Enrichment output only reaches the file when Mode is set to Full below.</p>
+          <p class="hint hint-tight">Enrichment output only reaches the file when Mode (next to Convert) is Full.</p>
         </div>
 
         <button class="hoi-btn btn-block" id="btn-hybrid-toggle">Start Backend</button>
-
-        <p class="section-label section-label-spaced">Per-run settings</p>
-
-        <label class="checkbox-row">
-          <input type="checkbox" id="chk-hybrid-enabled" disabled />
-          <span>Enable hybrid processing for this run</span>
-        </label>
-
-        <div class="field-row">
-          <label class="field-label" for="sel-hybrid-mode">Mode</label>
-          <select id="sel-hybrid-mode" disabled>
-            <option value="auto">Auto (route complex pages only)</option>
-            <option value="full">Full (force all pages through AI)</option>
-          </select>
-        </div>
       </section>
 
     </div>
 
     <!-- 4. Run controls -->
-    <section class="card run-bar" id="section-run">
-      <button class="hoi-btn btn-large" id="btn-convert" disabled>Convert</button>
-      <button class="hoi-btn hoi-btn--secondary hidden" id="btn-cancel">Cancel</button>
-      <!-- hoi-ds has no progress bar (no motion); a loading square sits beside the status text -->
-      <span class="hoi-loading hidden" id="progress-wrap" aria-hidden="true"><span id="progress-bar" hidden></span></span>
-      <span class="progress-label" id="progress-label"></span>
+    <section class="card" id="section-run">
+      <div class="run-options">
+        <label class="checkbox-row">
+          <input type="checkbox" id="chk-hybrid-enabled" />
+          <span>Use the OCR / hybrid backend (needed for scans)</span>
+        </label>
+        <label class="run-mode" for="sel-hybrid-mode">Mode
+          <select id="sel-hybrid-mode">
+            <option value="auto">Auto (route complex pages only)</option>
+            <option value="full">Full (force all pages through AI)</option>
+          </select>
+        </label>
+        <span class="run-backend-state" id="run-backend-state" data-state="stopped">
+          <span class="hoi-led" aria-hidden="true"></span>
+          <span id="run-backend-text">Backend not running</span>
+        </span>
+      </div>
+      <div class="run-bar">
+        <button class="hoi-btn btn-large" id="btn-convert" disabled>Convert</button>
+        <button class="hoi-btn hoi-btn--secondary hidden" id="btn-cancel">Cancel</button>
+        <!-- hoi-ds has no progress bar (no motion); a loading square sits beside the status text -->
+        <span class="hoi-loading hidden" id="progress-wrap" aria-hidden="true"><span id="progress-bar" hidden></span></span>
+        <span class="progress-label" id="progress-label"></span>
+      </div>
     </section>
 
     <!-- 5. Log / results -->
@@ -211,6 +226,7 @@
       <details id="log-details">
         <summary>Show details</summary>
         <pre class="log-output" id="log-output"></pre>
+        <button class="hoi-btn hoi-btn--secondary btn-small log-copy" id="btn-copy-log">Copy log</button>
       </details>
 
       <ul class="results-list" id="results-list"></ul>
@@ -219,6 +235,32 @@
     </section>
 
   </main>
+
+  <!-- One-page preview, opened from a file chip's thumbnail -->
+  <dialog id="preview-dialog" class="preview-dialog" aria-labelledby="preview-title">
+    <header class="preview-header">
+      <h2 class="preview-title" id="preview-title"></h2>
+      <button class="hoi-btn hoi-btn--secondary" id="btn-preview-close" aria-label="Close preview">
+        <span class="hoi-icon" data-icon="close" aria-hidden="true"></span>
+      </button>
+    </header>
+    <div class="preview-nav">
+      <button class="hoi-btn hoi-btn--secondary" id="btn-preview-prev" aria-label="Previous page">
+        <span class="hoi-icon" data-icon="back" aria-hidden="true"></span>
+      </button>
+      <label class="preview-page" for="input-preview-page">
+        Page <input type="number" id="input-preview-page" min="1" value="1" />
+        of <span id="preview-page-count"></span>
+      </label>
+      <button class="hoi-btn hoi-btn--secondary" id="btn-preview-next" aria-label="Next page">
+        <span class="hoi-icon" data-icon="forward" aria-hidden="true"></span>
+      </button>
+    </div>
+    <div class="preview-stage">
+      <img id="preview-img" alt="" />
+      <p class="hint hidden" id="preview-error">This page couldn't be rendered.</p>
+    </div>
+  </dialog>
 
   <script src="app.js"></script>
 </body>

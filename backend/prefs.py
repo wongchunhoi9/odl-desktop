@@ -29,6 +29,7 @@ DEFAULTS = {
     "enrich_formula": False,
     "enrich_picture_description": False,
     "hybrid_port": 5002,
+    "recipe": "custom",              # a RECIPES key in ui/app.js, or "custom"
 }
 
 

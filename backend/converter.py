@@ -56,6 +56,13 @@ class ConversionResult:
 _EMPTY_CHECKABLE_FORMATS = ("markdown",)
 
 
+def _failure_reason(exc: Exception) -> str:
+    """The CLI's WARNING/SEVERE log lines; a failed JVM's exception text is only its command line."""
+    stderr = getattr(exc, "stderr", None) or ""
+    why = [line for line in stderr.splitlines() if line.startswith(("WARNING:", "SEVERE:"))]
+    return "\n".join(why) or str(exc)
+
+
 def _empty_output_hint(settings: dict) -> str:
     """Advice for an empty Markdown result, based on how hybrid/OCR was set."""
     if not settings.get("hybrid_enabled"):
@@ -215,7 +222,7 @@ def run_conversion(
         report("Running OpenDataLoader (this spawns a local JVM process)...")
         opendataloader_pdf.convert(**kwargs)
     except Exception as exc:  # noqa: BLE001 - surface any failure to the UI
-        return ConversionResult(ok=False, files=[], error=f"Conversion failed: {exc}")
+        return ConversionResult(ok=False, files=[], error=f"Conversion failed: {_failure_reason(exc)}")
 
     report("Verifying outputs...")
     results = _collect_results(input_files, output_dir, settings.get("formats") or ["markdown"],

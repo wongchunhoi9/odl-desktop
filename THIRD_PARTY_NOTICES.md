@@ -39,3 +39,11 @@ Apache License 2.0 covers `opendataloader-pdf`'s source code — it does **not**
 the OpenDataLoader name, logo, or other trademarks (License §6). ODL Desktop's own icon and UI
 therefore use original artwork, not OpenDataLoader's marks. This project is not endorsed by or
 affiliated with the OpenDataLoader project or Hancom, Inc.
+
+## pypdfium2 and PDFium
+
+File-list thumbnails are rendered with [`pypdfium2`](https://github.com/pypdfium2-team/pypdfium2)
+(licensed Apache-2.0 or BSD-3-Clause, at your option), which bundles Google's
+[PDFium](https://pdfium.googlesource.com/pdfium/) library (BSD-3-Clause, plus the licenses of its
+own third-party components). Both are redistributed inside the packaged `.app`; their full license
+texts ship in the `pypdfium2` package's `LICENSES/` folder.
