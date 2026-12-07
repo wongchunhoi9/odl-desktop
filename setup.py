@@ -36,6 +36,8 @@ _NEEDED_DYLIB_NAMES = [
 
 
 def _find_conda_dylibs() -> list:
+    if not (Path(sys.base_prefix) / "conda-meta").exists():
+        return []  # non-conda Pythons (python.org, Homebrew) don't need these bundled by hand
     base = Path(sys.base_prefix) / "lib"
     missing = [name for name in _NEEDED_DYLIB_NAMES if not (base / name).exists()]
     if missing:
