@@ -50,7 +50,7 @@ def _find_conda_dylibs() -> list:
 
 APP = ["app.py"]
 DATA_FILES = [
-    ("ui", ["ui/index.html", "ui/style.css", "ui/app.js"]),
+    ("ui", ["ui/index.html", "ui/hoi-ds.css", "ui/style.css", "ui/app.js"]),
     # Apache License 2.0 §4 attribution for the bundled opendataloader-pdf
     # dependency — see THIRD_PARTY_NOTICES.md for why this travels with the app.
     (".", ["THIRD_PARTY_NOTICES.md", "THIRD_PARTY_LICENSE.txt"]),
@@ -74,7 +74,7 @@ OPTIONS = {
         "CFBundleName": "ODL Desktop",
         "CFBundleDisplayName": "ODL Desktop",
         "CFBundleIdentifier": "local.odl-desktop",
-        "CFBundleShortVersionString": "0.1.1",
+        "CFBundleShortVersionString": "0.2.0",
         "NSHighResolutionCapable": True,
     },
 }
