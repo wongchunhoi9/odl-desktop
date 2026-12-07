@@ -1,8 +1,14 @@
 # Roadmap
 
-Planning notes for upcoming features — not implemented yet.
+Planning notes for upcoming features.
 
-## Phase 2: file-list thumbnails
+## Phase 2: file-list thumbnails (done)
+
+Implemented as planned: `backend/thumbnails.py` (`render(path, page=0, width=96)`, cached by
+path + mtime, PNG written with `zlib` so Pillow isn't needed), `Api.get_thumbnails()`, and chip
+thumbnails in `ui/app.js`. `setup.py` lists `pypdfium2`/`pypdfium2_raw` under `packages` so
+`libpdfium.dylib` stays outside the zip; a render through the packaged app's embedded Python was
+verified. The original plan is kept below for reference.
 
 **Goal**: show a small cover-page thumbnail next to each file in the input chip list
 (`ui/index.html`'s `#input-chip-list`, rendered by `renderChips()` in `ui/app.js`), so it's
@@ -33,7 +39,13 @@ similarly-named PDFs.
   `PYTHONHOME`/`PYTHONPATH` pointed at `Contents/Resources`) before considering this feature done,
   not just "the window opens without errors."
 
-## Phase 3: one-page preview
+## Phase 3: one-page preview (first version)
+
+Built on Phase 2's renderer: `render(path, page, PREVIEW_WIDTH)` plus `page_count()`, exposed as
+`Api.get_page_preview()` / `Api.get_page_count()`. Clicking a chip's thumbnail opens a `<dialog>`
+with prev/next and a page-number field clamped to the PDF's length; stale renders are dropped when
+the page changes quickly. Renders sit in an `lru_cache` of 64 entries (previews are up to ~450KB).
+The original plan is kept below for reference.
 
 **Goal**: let the user preview a single rendered page of a PDF before converting — default page 1,
 user-specified page number, shown as an on-demand larger image (not just a thumbnail).

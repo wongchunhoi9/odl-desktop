@@ -128,14 +128,28 @@ html, body {
 .chip {
   display: inline-flex;
   align-items: center;
-  gap: var(--hoi-space-1);
+  gap: var(--hoi-space-2);
   background: var(--hoi-surface);
   border: var(--hoi-rule-w) solid var(--hoi-rule-soft);
-  padding: var(--hoi-space-1) var(--hoi-space-1) var(--hoi-space-1) var(--hoi-space-3);
+  padding: var(--hoi-space-1) var(--hoi-space-1) var(--hoi-space-1) var(--hoi-space-1);
   font-family: var(--hoi-font-mono);
   font-size: var(--hoi-text-xs);
   max-width: 100%;
 }
+.chip-thumb {
+  flex: none;
+  width: 48px;
+  height: 64px;
+  object-fit: contain;
+  object-position: top;
+  background: var(--hoi-paper);
+  border: var(--hoi-rule-w) solid var(--hoi-rule-soft);
+}
+/* folders and PDFs pdfium can't open: an empty page outline instead of a cover */
+.chip-thumb--empty { border-style: dashed; }
+.chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip .chip-preview { padding: 0; cursor: zoom-in; }
+.chip .chip-preview:hover { background: none; outline: 2px solid var(--hoi-accent); }
 .chip button {
   background: none;
   border: 0;
@@ -213,11 +227,23 @@ fieldset.field-group legend { margin-bottom: 0; }
 .card-hybrid[data-state="running"] { border-width: 2px; }
 .card-hybrid[data-state="error"] { border: 2px solid var(--hoi-danger); }
 
-/* The LED follows the card's state; the status text below the title is its label. */
-.card-hybrid .hoi-led { background: transparent; box-shadow: none; }
-.card-hybrid[data-state="running"] .hoi-led { background: var(--hoi-signal); box-shadow: var(--hoi-shadow-led); }
-.card-hybrid[data-state="starting"] .hoi-led { background: var(--hoi-accent); }
-.card-hybrid[data-state="error"] .hoi-led { background: var(--hoi-danger); }
+/* LEDs follow the backend's state; the status text beside each is its label. */
+.card-hybrid .hoi-led, .run-backend-state .hoi-led { background: transparent; box-shadow: none; }
+.card-hybrid[data-state="running"] .hoi-led,
+.run-backend-state[data-state="running"] .hoi-led { background: var(--hoi-signal); box-shadow: var(--hoi-shadow-led); }
+.card-hybrid[data-state="starting"] .hoi-led,
+.run-backend-state[data-state="starting"] .hoi-led { background: var(--hoi-accent); }
+.card-hybrid[data-state="error"] .hoi-led,
+.run-backend-state[data-state="error"] .hoi-led { background: var(--hoi-danger); }
+
+/* Running is the state to notice: the status line becomes a mint "live" band. */
+.card-hybrid[data-state="running"] #hybrid-status-text,
+.run-backend-state[data-state="running"] {
+  background: var(--hoi-signal);
+  color: var(--hoi-on-accent);
+  font-weight: 500;
+  padding: var(--hoi-space-1) var(--hoi-space-2);
+}
 
 .enrichment-group {
   margin-top: var(--hoi-space-3);
@@ -234,15 +260,36 @@ fieldset.field-group legend { margin-bottom: 0; }
   color: var(--hoi-muted);
   margin: var(--hoi-space-3) 0 0;
 }
-.section-label-spaced {
-  margin-top: var(--hoi-space-4);
-  padding-top: var(--hoi-space-3);
-  border-top: var(--hoi-rule-w) solid var(--hoi-rule-soft);
-}
 
 .hint-tight { margin-top: var(--hoi-space-1); }
 
 /* ---- run bar ---------------------------------------------------------------- */
+.run-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--hoi-space-2) var(--hoi-space-4);
+  margin-bottom: var(--hoi-space-3);
+  padding-bottom: var(--hoi-space-3);
+  border-bottom: var(--hoi-rule-w) solid var(--hoi-rule-soft);
+}
+.run-options .checkbox-row { margin: 0; font-weight: 500; }
+.run-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--hoi-space-2);
+  font-size: var(--hoi-text-sm);
+}
+.run-mode select { width: auto; }
+.run-backend-state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--hoi-space-2);
+  font-family: var(--hoi-font-mono);
+  font-size: var(--hoi-text-sm);
+  color: var(--hoi-muted);
+  margin-left: auto;
+}
 .run-bar {
   display: flex;
   align-items: center;
@@ -273,7 +320,11 @@ fieldset.field-group legend { margin-bottom: 0; }
   max-height: 160px;
   overflow-y: auto;
   white-space: pre-wrap;
+  -webkit-user-select: text;  /* pywebview turns off selection page-wide */
+  user-select: text;
+  cursor: text;
 }
+.log-copy { margin-top: var(--hoi-space-2); }
 
 .results-list {
   list-style: none;
@@ -318,5 +369,43 @@ fieldset.field-group legend { margin-bottom: 0; }
 .result-reveal:hover { background: var(--hoi-accent); color: var(--hoi-on-accent); }
 
 #btn-open-output { margin-top: var(--hoi-space-3); }
+
+/* ---- one-page preview ------------------------------------------------------- */
+.preview-dialog {
+  width: min(560px, 92vw);
+  max-height: 92vh;
+  padding: 0;
+  color: var(--hoi-ink);
+  background: var(--hoi-paper);
+  border: var(--hoi-rule-w) solid var(--hoi-rule);
+}
+.preview-dialog::backdrop { background: color-mix(in srgb, var(--hoi-ink) 45%, transparent); }
+.preview-header, .preview-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--hoi-space-2);
+  padding: var(--hoi-space-2) var(--hoi-space-3);
+  border-bottom: var(--hoi-rule-w) solid var(--hoi-rule-soft);
+}
+.preview-title {
+  flex: 1;
+  margin: 0;
+  font-family: var(--hoi-font-mono);
+  font-size: var(--hoi-text-sm);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.preview-nav { justify-content: center; }
+.preview-page { font-size: var(--hoi-text-sm); display: flex; align-items: center; gap: var(--hoi-space-2); }
+.preview-page input { width: 5em; }
+.preview-stage { padding: var(--hoi-space-3); background: var(--hoi-surface); text-align: center; }
+.preview-stage img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: var(--hoi-rule-w) solid var(--hoi-rule-soft);
+}
 
 .hidden { display: none !important; }

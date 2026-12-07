@@ -44,6 +44,8 @@ _PYTHON_ENV_VARS = (
     "PYTHONHOME", "PYTHONPATH", "PYTHONEXECUTABLE", "PYTHONNOUSERSITE",
     "RESOURCEPATH", "ARGVZERO", "EXECUTABLEPATH", "__PYVENV_LAUNCHER__",
     "DYLD_LIBRARY_PATH", "DYLD_FALLBACK_LIBRARY_PATH", "DYLD_FRAMEWORK_PATH",
+    # py2app's __boot__ points these at a "no-such-file" path; the backend's HTTPS model downloads then crash.
+    "SSL_CERT_FILE", "SSL_CERT_DIR",
 )
 
 _CONDA_ROOTS = (
@@ -163,7 +165,16 @@ class HybridServerManager:
             "enrich_formula": False,
             "enrich_picture_description": False,
         }
-        self._output_tail = deque(maxlen=40)
+        self._output_tail = deque(maxlen=300)
+
+    def recent_errors(self, limit: int = 15) -> list:
+        """Last error/traceback lines from the backend's log (it only lives in this process)."""
+        with self._lock:
+            lines = list(self._output_tail)
+        start = max((i for i, l in enumerate(lines) if l.startswith("Traceback")), default=None)
+        if start is not None:
+            return lines[start:][-limit:]
+        return [l for l in lines if "ERROR" in l or "Error" in l][-limit:]
 
     def status(self) -> HybridStatus:
         with self._lock:
@@ -309,7 +320,7 @@ class HybridServerManager:
             self._process = None
             self._state = "stopped"
             self._message = ""
-            self._output_tail = deque(maxlen=40)
+            self._output_tail = deque(maxlen=300)
             return HybridStatus(state=self._state, port=self.port, message=self._message)
 
 

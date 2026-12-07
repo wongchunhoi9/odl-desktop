@@ -9,12 +9,16 @@ Python + [pywebview](https://pywebview.flowrl.com/), packaged as a double-clicka
 
 ## Features
 
-- **Drag and drop** PDFs or folders onto the window, or use the file/folder pickers.
+- **Drag and drop** PDFs or folders onto the window, or use the file/folder pickers. Each file in
+  the list shows a small cover-page thumbnail, so it's clear which PDFs are queued; click it to
+  preview any page of that PDF before converting.
 - **Convert** PDFs to Markdown, JSON, HTML, or a tagged/accessibility PDF — batch a whole folder
   (optionally recursive), pick a page range, strip headers/footers, control table detection and
   reading order, extract or embed images, sanitize emails/phones/IPs/URLs out of the text.
 - **Optional hybrid OCR backend** for scanned or image-heavy PDFs, with a language picker covering
   the 86 languages EasyOCR supports and adjustable formula/picture-description enrichment.
+- **Recipes** for the kind of PDF — digital, scanned, scanned with pictures to describe, complex
+  layout — fill in the settings in one pick.
 - **Empty-result warnings** — if a conversion produces an empty Markdown file (typically a scanned
   PDF converted without OCR), the result row shows ⚠ with advice for your current settings.
 - **Settings persist** across launches (`~/Library/Application Support/ODL Desktop/prefs.json`).
@@ -96,7 +100,9 @@ tells you which ones, rather than letting one overwrite the other.
 ### Scanned PDFs and OCR
 
 A PDF made from scanned pages contains pictures of text, not text. Converting it normally gives an
-**empty file** — the app can't read the picture without OCR. To get the text:
+**empty file** — the app can't read the picture without OCR. The quick way: pick the **Scanned book
+or document** recipe under *Source & output* (it uses Apple Vision), then click Convert; it starts
+the backend for you. Step by step:
 
 1. **Install the OCR backend once** (it's separate and large — see [Hybrid/OCR setup](#hybridocr-setup)).
 2. In the **Hybrid / OCR Backend** panel, select the **OCR languages** that match your document
@@ -110,18 +116,22 @@ A PDF made from scanned pages contains pictures of text, not text. Converting it
      May leave short junk fragments where there are diagrams.
 3. Click **Start Backend** and wait for it to say *Running*. The first start with a new language
    downloads its model, so it needs internet and can take a minute or more.
-4. Tick **Enable hybrid processing for this run** and set **Mode** to **Full**.
+4. Next to Convert, tick **Use the OCR / hybrid backend** and set **Mode** to **Full**. (Clicking
+   Start Backend ticks it for you; with it ticked, Convert also starts a stopped backend.)
 5. Click **Convert**.
 
 **Use Full for scans.** *Auto* only sends "complex" pages to OCR, and a scanned page isn't one — on a
 test scan, Auto returned nothing while Full returned the whole text. *Force OCR* is for something
-different: re-reading pages that *already have* a text layer; a plain scan doesn't need it.
+different: re-reading pages that *already have* a text layer. A plain scan doesn't need it, but many
+scanned books carry a poor hidden text layer, so the Scanned recipes turn it on.
 
 The same panel has two optional extras — **Formula recognition** (equations as LaTeX) and **Picture
 descriptions** (alt text for images). Tick them *before* starting the backend, and use Mode **Full**
 so their output reaches the file.
 
 If a Markdown file comes out empty (or only has image links), the result row shows ⚠ with advice matching your settings.
+When a run fails, **Show details** opens with the reason (and the backend's own error lines); **Copy log**
+puts it on the clipboard.
 OCR results can occasionally come back empty even with everything set correctly (we saw it a few
 times in ~25 test runs, cause unknown) — **converting again normally fixes it**. The
 app stops the backend when you quit.

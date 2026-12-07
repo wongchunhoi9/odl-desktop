@@ -66,7 +66,8 @@ OPTIONS = {
     # module scan and would bundle several GB of unused ML deps anyway.
     # Letting py2app follow the actual `import opendataloader_pdf` in
     # converter.py picks up only wrapper.py/convert_generated.py/etc.
-    "packages": ["webview"],
+    # pypdfium2_raw holds libpdfium.dylib, which can't be loaded from inside python311.zip.
+    "packages": ["webview", "pypdfium2", "pypdfium2_raw"],
     "includes": ["opendataloader_pdf"],
     "frameworks": _find_conda_dylibs(),
     "iconfile": "assets/AppIcon.icns",

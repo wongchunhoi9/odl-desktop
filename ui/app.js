@@ -5,9 +5,47 @@
 /* ------------------------------------------------------------------ */
 
 let inputPaths = [];     // absolute paths chosen by the user (files or folders)
+const thumbnails = {};   // path -> cover-page data URL, or null for folders / unreadable PDFs
+const preview = { path: null, count: 0, request: 0 };  // request id drops stale page renders
 let hybridPollTimer = null;
 let converting = false;
 let javaOk = false;      // gates Convert — no point starting a batch that can only fail on the JVM step
+let hybridStatus = {};   // last hybrid_status(), so a recipe can tell if the running backend matches it
+
+/* Recipes fill in settings for a kind of PDF. Keys are gatherSettings() names;
+ * anything a recipe leaves out (formats, languages, port…) stays as the user set it. */
+const RECIPES = {
+  digital: {
+    hint: "For PDFs made on a computer. Fast; no OCR backend needed.",
+    settings: { hybrid_enabled: false, image_output: "external", table_method: "default", reading_order: "xycut" },
+  },
+  scan: {
+    hint: "OCRs every page with Apple Vision (built into macOS). Convert starts the backend if it isn't running.",
+    settings: {
+      hybrid_enabled: true, hybrid_mode: "full", force_ocr: true, ocr_engine: "ocrmac",
+      enrich_formula: false, enrich_picture_description: false,
+      image_output: "external", table_method: "default", reading_order: "xycut",
+    },
+  },
+  scan_pictures: {
+    hint: "Like Scanned, plus an AI caption for each picture. Slower.",
+    settings: {
+      hybrid_enabled: true, hybrid_mode: "full", force_ocr: true, ocr_engine: "ocrmac",
+      enrich_formula: false, enrich_picture_description: true,
+      image_output: "external", table_method: "default", reading_order: "xycut",
+    },
+  },
+  complex: {
+    hint: "Sends only the hard pages to the backend; reads formulas and tables without borders.",
+    settings: {
+      hybrid_enabled: true, hybrid_mode: "auto", force_ocr: false,
+      enrich_formula: true, enrich_picture_description: false,
+      image_output: "external", table_method: "cluster", reading_order: "xycut",
+    },
+  },
+};
+// Baked into the backend process at start; a recipe that changes them needs a restart.
+const STARTUP_KEYS = ["force_ocr", "ocr_engine", "enrich_formula", "enrich_picture_description"];
 
 /* The language picker always uses EasyOCR codes; when Apple Vision or
  * Tesseract is chosen, backend/hybrid_server.py translates them to that
@@ -208,8 +246,11 @@ function applySettingsToForm(s) {
   document.getElementById("chk-enrich-picture").checked = !!s.enrich_picture_description;
   document.getElementById("input-hybrid-port").value = s.hybrid_port || 5002;
   document.getElementById("chk-hybrid-enabled").checked = !!s.hybrid_enabled;
+  document.getElementById("sel-recipe").value = RECIPES[s.recipe] ? s.recipe : "custom";
 
   toggleImageFormatRow();
+  syncHybridControls();
+  updateRecipeHint();
 }
 
 function gatherSettings() {
@@ -224,6 +265,7 @@ function gatherSettings() {
     image_format: document.getElementById("sel-image-format").value,
     sanitize: document.getElementById("chk-sanitize").checked,
     page_range: document.getElementById("input-page-range").value,
+    recipe: document.getElementById("sel-recipe").value,
 
     // Per-run (client) flags — safe to change any time hybrid is enabled.
     hybrid_enabled: document.getElementById("chk-hybrid-enabled").checked,
@@ -255,6 +297,40 @@ function gatherHybridStartupOptions() {
 
 function persistSettings() {
   api("save_settings", gatherSettings());
+}
+
+/* ------------------------------------------------------------------ */
+/* Recipes                                                              */
+/* ------------------------------------------------------------------ */
+
+function applyRecipe(key) {
+  if (RECIPES[key]) applySettingsToForm({ ...gatherSettings(), ...RECIPES[key].settings, recipe: key });
+  updateRecipeHint();
+  persistSettings();
+  updateConvertEnabled();
+}
+
+/* After a manual change: the picker falls back to Custom once the form no longer matches its recipe. */
+function recheckRecipe() {
+  const select = document.getElementById("sel-recipe");
+  const recipe = RECIPES[select.value];
+  if (!recipe) return;
+  const now = gatherSettings();
+  if (Object.entries(recipe.settings).some(([k, v]) => now[k] !== v)) {
+    select.value = "custom";
+    updateRecipeHint();
+    persistSettings();
+  }
+}
+
+function updateRecipeHint() {
+  const recipe = RECIPES[document.getElementById("sel-recipe").value];
+  let hint = recipe ? recipe.hint : "Your own settings below.";
+  if (recipe && hybridStatus.state === "running" && recipe.settings.hybrid_enabled
+      && STARTUP_KEYS.some((k) => hybridStatus[k] !== recipe.settings[k])) {
+    hint += " The running backend has other OCR settings: click Stop Backend, then Start Backend.";
+  }
+  document.getElementById("recipe-hint").textContent = hint;
 }
 
 /* ------------------------------------------------------------------ */
@@ -326,8 +402,19 @@ function wireStaticControls() {
 
   document.getElementById("btn-hybrid-toggle").addEventListener("click", onHybridToggleClick);
   document.getElementById("chk-hybrid-enabled").addEventListener("change", () => {
+    syncHybridControls();
     persistSettings();
     updateConvertEnabled();
+  });
+  document.getElementById("sel-recipe").addEventListener("change", (e) => applyRecipe(e.target.value));
+  // Bubbles up after each control's own handler has saved it.
+  document.addEventListener("change", (e) => { if (e.target.id !== "sel-recipe") recheckRecipe(); });
+
+  document.getElementById("btn-copy-log").addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    await api("copy_text", document.getElementById("log-output").textContent);
+    btn.textContent = "Copied";
+    setTimeout(() => (btn.textContent = "Copy log"), 1500);
   });
   document.getElementById("sel-hybrid-mode").addEventListener("change", persistSettings);
   document.getElementById("chk-force-ocr").addEventListener("change", persistSettings);
@@ -338,6 +425,13 @@ function wireStaticControls() {
   document.getElementById("input-hybrid-port").addEventListener("change", persistSettings);
 
   document.getElementById("btn-convert").addEventListener("click", onConvertClick);
+
+  const dialog = document.getElementById("preview-dialog");
+  document.getElementById("btn-preview-close").addEventListener("click", () => dialog.close());
+  dialog.addEventListener("click", (e) => { if (e.target === dialog) dialog.close(); }); // backdrop
+  document.getElementById("btn-preview-prev").addEventListener("click", () => showPreviewPage(currentPreviewPage() - 1));
+  document.getElementById("btn-preview-next").addEventListener("click", () => showPreviewPage(currentPreviewPage() + 1));
+  document.getElementById("input-preview-page").addEventListener("change", () => showPreviewPage(currentPreviewPage()));
   document.getElementById("btn-cancel").addEventListener("click", () => {
     appendLog("Cancellation isn't supported once a batch has started — waiting for it to finish.");
   });
@@ -356,13 +450,18 @@ function toggleImageFormatRow() {
 /* Input chips                                                          */
 /* ------------------------------------------------------------------ */
 
-function addInputPaths(paths) {
+async function addInputPaths(paths) {
   if (!paths || !paths.length) return;
-  for (const p of paths) {
-    if (!inputPaths.includes(p)) inputPaths.push(p);
-  }
+  const added = paths.filter((p) => !inputPaths.includes(p));
+  inputPaths.push(...added);
   renderChips();
   updateConvertEnabled();
+  // Chips show right away; thumbnails fill in when the one bridge call returns.
+  const missing = added.filter((p) => !(p in thumbnails));
+  if (missing.length) {
+    Object.assign(thumbnails, await api("get_thumbnails", missing));
+    renderChips();
+  }
 }
 
 function onFilesDropped({ paths, skipped }) {
@@ -385,7 +484,12 @@ function renderChips() {
     const li = document.createElement("li");
     li.className = "chip";
     const name = p.split("/").pop();
-    li.innerHTML = `<span title="${escapeHtml(p)}">${escapeHtml(name)}</span>`;
+    const thumb = thumbnails[p];
+    li.innerHTML = (thumb
+      ? `<button class="chip-preview" aria-label="Preview ${escapeHtml(name)}"><img class="chip-thumb" src="${thumb}" alt=""></button>`
+      : `<span class="chip-thumb chip-thumb--empty" aria-hidden="true"></span>`)
+      + `<span class="chip-name" title="${escapeHtml(p)}">${escapeHtml(name)}</span>`;
+    li.querySelector(".chip-preview")?.addEventListener("click", () => openPreview(p));
     const removeBtn = document.createElement("button");
     removeBtn.innerHTML = '<span class="hoi-icon" data-icon="close" aria-hidden="true"></span>';
     removeBtn.setAttribute("aria-label", `Remove ${name}`);
@@ -408,9 +512,6 @@ async function refreshHybridStatus() {
   applyHybridStatus(status);
 }
 
-// Per-run (client) flags: only meaningful — so only enabled — once the
-// backend is actually running.
-const PER_RUN_CONTROLS = ["chk-hybrid-enabled", "sel-hybrid-mode"];
 // Backend startup flags: baked into the process at launch, so they're only
 // editable while stopped. Changing them requires a restart.
 const STARTUP_CONTROLS = [
@@ -427,40 +528,47 @@ function applyHybridStatus(status) {
   const btn = document.getElementById("btn-hybrid-toggle");
   const text = document.getElementById("hybrid-status-text");
 
+  hybridStatus = status;
   card.dataset.state = status.state;
+  document.getElementById("run-backend-state").dataset.state = status.state;
+  document.getElementById("run-backend-text").textContent = {
+    running: `Backend running on port ${status.port}`,
+    starting: "Backend starting…",
+    error: "Backend error — see the OCR panel",
+  }[status.state] || "Backend not running";
 
   switch (status.state) {
     case "running":
       text.textContent = `Running on port ${status.port}`;
       btn.textContent = "Stop Backend";
       btn.disabled = false;
-      PER_RUN_CONTROLS.forEach((id) => (document.getElementById(id).disabled = false));
       STARTUP_CONTROLS.forEach((id) => (document.getElementById(id).disabled = true));
       break;
     case "starting":
       text.textContent = "Starting… (first run downloads OCR models — can take a minute)";
       btn.textContent = "Starting…";
       btn.disabled = true;
-      PER_RUN_CONTROLS.forEach((id) => (document.getElementById(id).disabled = true));
       STARTUP_CONTROLS.forEach((id) => (document.getElementById(id).disabled = true));
       break;
     case "error":
       text.textContent = status.message || "Backend error";
       btn.textContent = "Start Backend";
       btn.disabled = false;
-      PER_RUN_CONTROLS.forEach((id) => (document.getElementById(id).disabled = true));
       STARTUP_CONTROLS.forEach((id) => (document.getElementById(id).disabled = false));
-      document.getElementById("chk-hybrid-enabled").checked = false;
       break;
     default: // stopped
       text.textContent = "Not running";
       btn.textContent = "Start Backend";
       btn.disabled = false;
-      PER_RUN_CONTROLS.forEach((id) => (document.getElementById(id).disabled = true));
       STARTUP_CONTROLS.forEach((id) => (document.getElementById(id).disabled = false));
-      document.getElementById("chk-hybrid-enabled").checked = false;
   }
+  updateRecipeHint();
   updateConvertEnabled();
+}
+
+/* Mode only matters when the backend is used for this run. */
+function syncHybridControls() {
+  document.getElementById("sel-hybrid-mode").disabled = !document.getElementById("chk-hybrid-enabled").checked;
 }
 
 async function onHybridToggleClick() {
@@ -472,6 +580,9 @@ async function onHybridToggleClick() {
     appendLog("Hybrid backend stopped.");
   } else {
     appendLog("Starting hybrid backend…");
+    document.getElementById("chk-hybrid-enabled").checked = true;  // starting it means you want to use it
+    syncHybridControls();
+    recheckRecipe();
     persistSettings();
     const result = await api("hybrid_start", gatherHybridStartupOptions());
     if (result.state === "error") {
@@ -525,7 +636,7 @@ async function onConvertClick() {
   // Completion arrives asynchronously via the 'odl:complete' event.
 }
 
-function waitForHybridRunning(timeoutMs = 30000) {
+function waitForHybridRunning(timeoutMs = 90000) {
   return new Promise((resolve) => {
     const start = Date.now();
     const check = async () => {
@@ -545,6 +656,7 @@ function onConversionComplete(result) {
 
   if (result.error) {
     appendLog(`Error: ${result.error}`);
+    document.getElementById("log-details").open = true;
   }
 
   const list = document.getElementById("results-list");
@@ -617,6 +729,41 @@ function clearLog() {
 function clearResults() {
   document.getElementById("results-list").innerHTML = "";
   document.getElementById("btn-open-output").classList.add("hidden");
+}
+
+/* ------------------------------------------------------------------ */
+/* One-page preview                                                     */
+/* ------------------------------------------------------------------ */
+
+async function openPreview(path) {
+  preview.path = path;
+  preview.count = await api("get_page_count", path);
+  document.getElementById("preview-title").textContent = path.split("/").pop();
+  document.getElementById("preview-page-count").textContent = preview.count;
+  document.getElementById("input-preview-page").max = preview.count;
+  document.getElementById("preview-dialog").showModal();
+  showPreviewPage(1);
+}
+
+function currentPreviewPage() {
+  return parseInt(document.getElementById("input-preview-page").value, 10) || 1;
+}
+
+async function showPreviewPage(page) {
+  const n = Math.min(Math.max(page, 1), Math.max(preview.count, 1));  // users type out-of-range numbers
+  document.getElementById("input-preview-page").value = n;
+  document.getElementById("btn-preview-prev").disabled = n <= 1;
+  document.getElementById("btn-preview-next").disabled = n >= preview.count;
+  const request = ++preview.request;
+  const url = preview.count ? await api("get_page_preview", preview.path, n - 1) : null;
+  if (request !== preview.request) return;  // a newer page was asked for meanwhile
+  const img = document.getElementById("preview-img");
+  img.classList.toggle("hidden", !url);
+  if (url) {
+    img.src = url;
+    img.alt = `Page ${n} of ${document.getElementById("preview-title").textContent}`;
+  }
+  document.getElementById("preview-error").classList.toggle("hidden", !!url);
 }
 
 function escapeHtml(str) {

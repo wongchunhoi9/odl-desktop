@@ -19,6 +19,8 @@ from backend import prefs
 from backend.converter import run_conversion
 from backend.hybrid_server import manager as hybrid_manager
 from backend.java_check import check_java
+from backend.thumbnails import PREVIEW_WIDTH, page_count
+from backend.thumbnails import render as render_thumbnail
 
 DOCS_URL = "https://opendataloader.org/docs"
 JAVA_DOWNLOAD_URL = "https://adoptium.net/temurin/releases/?os=mac"
@@ -81,6 +83,18 @@ class Api:
         result = self._window.create_file_dialog(webview.FOLDER_DIALOG)
         return result[0] if result else None
 
+    def get_thumbnails(self, paths: list) -> dict:
+        """Cover-page PNG data URL per path (None for folders and unreadable PDFs), one call per add."""
+        return {p: render_thumbnail(p) for p in paths}
+
+    def get_page_count(self, path: str) -> int:
+        """0 for folders and unreadable PDFs, so the preview can say it can't open them."""
+        return page_count(path)
+
+    def get_page_preview(self, path: str, page: int) -> str | None:
+        """Large PNG data URL of one page (0-based), or None if it can't be rendered."""
+        return render_thumbnail(path, int(page), PREVIEW_WIDTH)
+
     def reveal_in_finder(self, path: str) -> dict:
         target = Path(path)
         if not target.exists():
@@ -93,6 +107,13 @@ class Api:
         if not target.exists():
             return {"ok": False, "error": "Path does not exist."}
         subprocess.run(["open", str(target)])
+        return {"ok": True}
+
+    def copy_text(self, text: str) -> dict:
+        """Puts text on the clipboard (the web clipboard API isn't available to a file:// page)."""
+        # pbcopy reads ASCII unless LANG says UTF-8, and a Finder-launched app has no LANG.
+        subprocess.run(["pbcopy"], input=text, text=True, encoding="utf-8", check=False,
+                       env={"LANG": "en_US.UTF-8"})
         return {"ok": True}
 
     def open_docs(self) -> dict:
@@ -153,6 +174,12 @@ class Api:
 
             self._emit("odl:progress", {"message": "Starting..."})
             result = run_conversion(settings, input_paths, progress_callback=on_progress)
+            if result.error and settings.get("hybrid_enabled"):
+                backend_log = hybrid_manager.recent_errors()
+                result.error += (
+                    ("\n\nHybrid backend log:\n" + "\n".join(backend_log) if backend_log else "")
+                    + "\n\nIf the backend keeps failing, click Stop Backend, then Start Backend."
+                )
             payload = {
                 "ok": result.ok,
                 "error": result.error,
