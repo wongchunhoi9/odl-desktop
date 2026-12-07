@@ -75,7 +75,7 @@ OPTIONS = {
         "CFBundleName": "ODL Desktop",
         "CFBundleDisplayName": "ODL Desktop",
         "CFBundleIdentifier": "local.odl-desktop",
-        "CFBundleShortVersionString": "0.2.0",
+        "CFBundleShortVersionString": "0.3.0",
         "NSHighResolutionCapable": True,
     },
 }
